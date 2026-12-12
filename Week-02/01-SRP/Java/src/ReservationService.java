@@ -3,6 +3,10 @@ import java.util.List;
 
 public class ReservationService {
     private final Course course;
+    private final Pricing pricing = new Pricing();
+    private final MemoryStore store = new MemoryStore();
+    private final Sms sms = new Sms();
+
     public final List<Reservation> rows = new ArrayList<>();
     public final List<Integer> charges = new ArrayList<>();
     public final List<String> messages = new ArrayList<>();
@@ -13,13 +17,18 @@ public class ReservationService {
 
     public String reserve(Student s) {
         if (course.seats <= 0) return "FULL";
-        int fee = course.fee;
-        int total = "STUDENT".equals(s.plan) ? (int)(fee * 90L / 100) : fee;
+        int total = pricing.calculate(course, s);
         charges.add(total);
         course.seats--;
-        rows.add(new Reservation(s.name, course.title, total));
-        String price = String.format(java.util.Locale.ROOT, "%d,%02d €", total / 100, total % 100);
-        messages.add(s.name + ", " + course.title + " u konfirmua për " + price);
+
+        Reservation reservation = new Reservation(s.name, course.title, total);
+        store.save(reservation);
+        sms.send(reservation);
+
+        rows.clear();
+        rows.addAll(store.rows);
+        messages.clear();
+        messages.addAll(sms.messages);
         return "CONFIRMED";
     }
 }
